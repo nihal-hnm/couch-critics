@@ -23,12 +23,10 @@ import { useState, useEffect, useRef } from "react";
 import {
   Search,
   X,
-  Plus,
   Film,
   Tv,
   Loader2,
   CircleAlert,
-  Sparkles,
   BookmarkPlus,
   Play,
   CheckCircle2,
@@ -37,18 +35,17 @@ import type { TMDBMovieData, Shelf } from "@/lib/types";
 import { searchMovies, getMovieDetails, TMDBError } from "@/lib/tmdb";
 import { useJournal } from "@/lib/journal-context";
 import { MovieImage } from "./common/MovieImage";
+import { NewtonsCradle } from "./common/NewtonsCradle";
 import { WhereToWatch } from "./common/WhereToWatch";
 
 interface SearchModalProps {
   isOpen: boolean;
   onClose: () => void;
-  defaultShelf?: Shelf;
 }
 
 export default function SearchModal({
   isOpen,
   onClose,
-  defaultShelf = "toWatch",
 }: SearchModalProps) {
   const { addEntry, entries } = useJournal();
   const [query, setQuery] = useState("");
@@ -235,9 +232,9 @@ export default function SearchModal({
         {/* ── Results ────────────────────────────────────────── */}
         <div className="flex-1 overflow-y-auto p-4 space-y-3">
           {isLoading && (
-            <div className="flex items-center justify-center py-12 text-[#A1A1AA]">
-              <Loader2 className="w-6 h-6 animate-spin mr-2 text-[#D97706]" />
-              <span className="text-[#A1A1AA]">Searching TMDB...</span>
+            <div className="flex flex-col items-center justify-center gap-3 py-12 text-[#A1A1AA]">
+              <NewtonsCradle size={40} aria-hidden />
+              <span className="text-xs text-[#A1A1AA]">Searching TMDB...</span>
             </div>
           )}
 

@@ -14,17 +14,13 @@
 import { useEffect, useState, useMemo } from "react";
 import {
   X,
-  Award,
   CheckCircle2,
   Clock,
   Play,
   Plus,
   Star,
   Film,
-  Tv,
   Clapperboard,
-  Sparkles,
-  ExternalLink,
 } from "lucide-react";
 import type { MovieEntry } from "@/lib/types";
 import {
@@ -33,6 +29,7 @@ import {
   type PersonCreditItem,
 } from "@/lib/tmdb";
 import { MovieImage } from "./common/MovieImage";
+import { NewtonsCradle } from "./common/NewtonsCradle";
 import { useJournal } from "@/lib/journal-context";
 
 interface FilmographyModalProps {
@@ -281,8 +278,8 @@ export function FilmographyModal({
         {/* ── Scrollable Filmography Grid ── */}
         <div className="flex-1 overflow-y-auto p-5 sm:p-6 hide-scrollbar">
           {loading ? (
-            <div className="flex flex-col items-center justify-center py-20 text-center">
-              <div className="w-10 h-10 border-2 border-[#D97706] border-t-transparent rounded-full animate-spin mb-3" />
+            <div className="flex flex-col items-center justify-center gap-3 py-20 text-center">
+              <NewtonsCradle aria-hidden />
               <p className="text-xs text-[#A1A1AA] font-mono">Loading filmography &amp; catalog...</p>
             </div>
           ) : filteredCredits.length === 0 ? (

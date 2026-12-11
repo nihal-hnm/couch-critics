@@ -16,11 +16,7 @@ import { useState, useMemo } from "react";
 import {
   Calendar,
   Star,
-  Clock,
-  Film,
-  Tv,
   BookOpen,
-  Filter,
   ChevronRight,
   Sparkles,
 } from "lucide-react";

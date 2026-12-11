@@ -28,7 +28,6 @@ import {
   ShieldCheck,
   Calendar,
   Film,
-  Tv,
   Star,
   Award,
   Clock,
@@ -39,12 +38,10 @@ import {
   Check,
   X,
   ExternalLink,
-  Copy,
   TrendingUp,
   LogIn,
   LogOut,
   Layers,
-  Sparkles,
 } from "lucide-react";
 import type { MovieEntry } from "@/lib/types";
 import { useAuth } from "@/lib/auth-context";
@@ -52,6 +49,7 @@ import { apiClient } from "@/lib/api-client";
 import { computeStats, formatDaysAndHours, formatHours } from "@/lib/stats";
 import { encodeSharePayload } from "@/lib/share-utils";
 import { MovieImage } from "./common/MovieImage";
+import { RevealCard } from "./common/RevealCard";
 
 export interface ProfileViewProps {
   entries: MovieEntry[];
@@ -82,7 +80,6 @@ export function ProfileView({ entries, onSelectEntry, onOpenSearch }: ProfileVie
     bio: "",
     created_at: new Date().toISOString(),
   });
-  const [isLoadingProfile, setIsLoadingProfile] = useState(true);
 
   // Edit form state
   const [isEditing, setIsEditing] = useState(false);
@@ -108,8 +105,6 @@ export function ProfileView({ entries, onSelectEntry, onOpenSearch }: ProfileVie
     let isMounted = true;
 
     async function loadProfile() {
-      setIsLoadingProfile(true);
-
       // Check localStorage first for instant display
       let cached: ProfileState | null = null;
       try {
@@ -177,10 +172,6 @@ export function ProfileView({ entries, onSelectEntry, onOpenSearch }: ProfileVie
             created_at: earliestDate || new Date().toISOString(),
           });
         }
-      }
-
-      if (isMounted) {
-        setIsLoadingProfile(false);
       }
     }
 
@@ -748,23 +739,24 @@ export function ProfileView({ entries, onSelectEntry, onOpenSearch }: ProfileVie
               <div
                 key={entry.id}
                 onClick={() => onSelectEntry(entry)}
-                className="group cursor-pointer rounded-xl bg-[#121217] border border-[#24242E] hover:border-amber-500/40 overflow-hidden transition-all duration-150 flex flex-col"
+                className="group cursor-pointer rounded-xl bg-[#121217] border border-[#24242E] hover:border-amber-500/40 transition-all duration-150 flex flex-col relative hover:z-30"
               >
-                <div className="aspect-[2/3] relative bg-[#181820] overflow-hidden">
-                  <MovieImage
-                    src={entry.tmdb.posterUrl}
-                    alt={entry.tmdb.title}
-                    title={entry.tmdb.title}
-                    mediaType={entry.tmdb.mediaType}
-                    className="w-full h-full object-cover"
-                  />
-                  {entry.review?.rating && (
-                    <div className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-md bg-black/80 backdrop-blur-sm border border-amber-500/30 text-amber-400 font-mono text-[10px] font-bold flex items-center gap-0.5">
-                      <Star className="w-2.5 h-2.5 fill-amber-400" />
-                      {entry.review.rating}
-                    </div>
-                  )}
-                </div>
+                <RevealCard
+                  size="poster"
+                  posterUrl={entry.tmdb.posterUrl}
+                  mediaType={entry.tmdb.mediaType}
+                  title={entry.tmdb.title}
+                  subtitle={entry.tmdb.releaseYear}
+                  description={entry.tmdb.overview}
+                  frontOverlay={
+                    entry.review?.rating ? (
+                      <div className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-md bg-black/80 backdrop-blur-sm border border-amber-500/30 text-amber-400 font-mono text-[10px] font-bold flex items-center gap-0.5">
+                        <Star className="w-2.5 h-2.5 fill-amber-400" />
+                        {entry.review.rating}
+                      </div>
+                    ) : null
+                  }
+                />
                 <div className="p-2 flex-1 flex flex-col justify-between">
                   <div className="text-xs font-medium text-white truncate group-hover:text-amber-400 transition-colors">
                     {entry.tmdb.title}

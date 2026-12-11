@@ -143,7 +143,6 @@ export default function AnalyticsDashboard({ entries }: AnalyticsDashboardProps)
             detail={formatHoursVerbose(analytics.totalWatchTimeMins)}
             delay={0}
             id="stat-hours"
-            glowColor="bg-amber-500/10 group-hover:bg-amber-500/20"
             borderColor="group-hover:border-amber-500/40"
             iconColor="text-amber-400"
           />
@@ -154,7 +153,6 @@ export default function AnalyticsDashboard({ entries }: AnalyticsDashboardProps)
             detail={`across ${analytics.tvShowsProgress.length} TV series`}
             delay={60}
             id="stat-episodes"
-            glowColor="bg-amber-500/10 group-hover:bg-amber-500/20"
             borderColor="group-hover:border-amber-500/40"
             iconColor="text-amber-300"
           />
@@ -165,7 +163,6 @@ export default function AnalyticsDashboard({ entries }: AnalyticsDashboardProps)
             detail={`${analytics.totalEntries} total titles`}
             delay={120}
             id="stat-movies"
-            glowColor="bg-white/5 group-hover:bg-white/10"
             borderColor="group-hover:border-stone-500/40"
             iconColor="text-stone-300"
           />
@@ -177,7 +174,6 @@ export default function AnalyticsDashboard({ entries }: AnalyticsDashboardProps)
             delay={180}
             id="stat-rating"
             accentStar
-            glowColor="bg-[#F5C542]/10 group-hover:bg-[#F5C542]/20"
             borderColor="group-hover:border-[#F5C542]/40"
             iconColor="text-[#F5C542]"
           />
@@ -597,7 +593,6 @@ function StatCard({
   delay,
   id,
   accentStar = false,
-  glowColor,
   borderColor,
   iconColor,
 }: {
@@ -608,7 +603,6 @@ function StatCard({
   delay: number;
   id: string;
   accentStar?: boolean;
-  glowColor?: string;
   borderColor?: string;
   iconColor?: string;
 }) {

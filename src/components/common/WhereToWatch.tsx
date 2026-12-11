@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useMemo } from "react";
-import { ExternalLink, Play, Search, Tv } from "lucide-react";
+import { ExternalLink, Search, Tv } from "lucide-react";
 import type { TitleWatchInfo } from "@/lib/streaming-types";
 import { getVerifiedWatchInfo, getJustWatchSearchUrl } from "@/lib/streaming-registry";
 
@@ -99,7 +99,7 @@ export function WhereToWatch({
           } catch {}
           return data;
         })
-        .catch((err) => {
+        .catch(() => {
           const fallback: TitleWatchInfo = {
             tmdbId: tmdbId ?? undefined,
             title,

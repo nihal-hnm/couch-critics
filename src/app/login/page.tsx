@@ -12,7 +12,7 @@
 
 "use client";
 
-import { useState, useEffect, useId } from "react";
+import { useState, useId } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -53,12 +53,6 @@ export default function LoginPage() {
   const emailId = useId();
   const passwordId = useId();
   const confirmPasswordId = useId();
-
-  useEffect(() => {
-    if (user && !isSubmitting) {
-      // Optional: keep on page or give 1-click go to dashboard
-    }
-  }, [user, isSubmitting]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -457,10 +451,10 @@ export default function LoginPage() {
             <Link href="/" className="hover:text-[#F5F5F5] transition-colors">
               Terms of Use
             </Link>
-            <Link href="/" className="hover:text-[#F5F5F5] transition-colors">
+            <Link href="/privacy" className="hover:text-[#F5F5F5] transition-colors">
               Privacy Statement
             </Link>
-            <Link href="/" className="hover:text-[#F5F5F5] transition-colors">
+            <Link href="/cookies" className="hover:text-[#F5F5F5] transition-colors">
               Cookie Preferences
             </Link>
             <Link href="/" className="hover:text-[#F5F5F5] transition-colors">

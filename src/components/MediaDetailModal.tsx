@@ -23,10 +23,8 @@ import {
   CheckCircle2,
   Play,
   BookmarkPlus,
-  Trash2,
   Check,
   CheckCheck,
-  Sparkles,
   ChevronRight,
   ChevronDown,
   ListVideo,
@@ -40,6 +38,7 @@ import { useJournal } from "@/lib/journal-context";
 import { fetchSeasonEpisodes, getMovieDetails, buildWatchedEpisodes, getMovieTrailer } from "@/lib/tmdb";
 import { getCachedTVSeasons } from "@/lib/tv-seasons-cache";
 import { MovieImage } from "./common/MovieImage";
+import { DeleteButton } from "./common/DeleteButton";
 import { FilmographyModal } from "./FilmographyModal";
 import { getOptimizedImageUrl } from "@/lib/image-utils";
 import { WhereToWatch } from "./common/WhereToWatch";
@@ -1523,18 +1522,16 @@ export default function MediaDetailModal({
 
         {/* ── Modal Footer ──────────────────────────────────────── */}
         <div className="px-4 sm:px-6 py-3 border-t border-[#292932] bg-[#15151C] flex items-center justify-between shrink-0">
-          <button
+          <DeleteButton
+            aria-label={`Remove ${entry.tmdb.title} from journal`}
+            title="Remove from Journal"
             onClick={() => {
               if (confirm(`Remove "${entry.tmdb.title}" from your Couch Critics journal?`)) {
                 removeEntry(entry.id);
                 onClose();
               }
             }}
-            className="flex items-center gap-1.5 text-xs text-[#A1A1AA] hover:text-[#F59E0B] transition-colors cursor-pointer"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-            Remove from Journal
-          </button>
+          />
 
           <button
             onClick={onClose}

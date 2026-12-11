@@ -12,18 +12,14 @@
 import { useState, useEffect } from "react";
 import {
   FolderPlus,
-  List,
   Plus,
   Trash2,
-  Film,
   Star,
   X,
-  Sparkles,
-  ChevronRight,
   Layers,
 } from "lucide-react";
 import type { MovieEntry, CustomList } from "@/lib/types";
-import { MovieImage } from "./common/MovieImage";
+import { RevealCard } from "./common/RevealCard";
 
 interface CollectionsViewProps {
   entries: MovieEntry[];
@@ -312,22 +308,25 @@ export function CollectionsView({ entries, onSelectEntry }: CollectionsViewProps
                   <div
                     key={entry.id}
                     onClick={() => onSelectEntry(entry)}
-                    className="p-2.5 rounded-xl bg-[#15151C] hover:bg-[#1A1A24] border border-[#292932] hover:border-[#3D3D4C] transition-all cursor-pointer group flex flex-col justify-between"
+                    className="p-2.5 rounded-xl bg-[#15151C] hover:bg-[#1A1A24] border border-[#292932] hover:border-[#3D3D4C] transition-all cursor-pointer group flex flex-col justify-between relative hover:z-30"
                   >
-                    <div className="aspect-[2/3] w-full rounded-lg overflow-hidden bg-[#0B0B0F] border border-[#292932] mb-2 relative">
-                      <MovieImage
-                        src={entry.tmdb.posterUrl}
-                        alt={entry.tmdb.title}
-                        title={entry.tmdb.title}
+                    <div className="mb-2">
+                      <RevealCard
+                        size="poster"
+                        posterUrl={entry.tmdb.posterUrl}
                         mediaType={entry.tmdb.mediaType}
-                        className="w-full h-full object-cover "
+                        title={entry.tmdb.title}
+                        subtitle={entry.tmdb.releaseYear}
+                        description={entry.tmdb.overview}
+                        frontOverlay={
+                          entry.review?.rating ? (
+                            <div className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/80 text-[10px] font-bold font-mono text-[#F5C542] border border-[#F5C542]/30 flex items-center gap-0.5">
+                              <Star className="w-2.5 h-2.5 fill-[#F5C542]" />
+                              <span>{entry.review.rating}</span>
+                            </div>
+                          ) : null
+                        }
                       />
-                      {entry.review?.rating && (
-                        <div className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/80 text-[10px] font-bold font-mono text-[#F5C542] border border-[#F5C542]/30 flex items-center gap-0.5">
-                          <Star className="w-2.5 h-2.5 fill-[#F5C542]" />
-                          <span>{entry.review.rating}</span>
-                        </div>
-                      )}
                     </div>
                     <div>
                       <h4 className="text-xs font-semibold text-white truncate group-hover:text-[#D97706] transition-colors">

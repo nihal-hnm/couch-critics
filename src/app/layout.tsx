@@ -19,6 +19,7 @@ import { Inter } from "next/font/google";
 import { AuthProvider } from "@/lib/auth-context";
 import { JournalProvider } from "@/lib/journal-context";
 import { ThemeProvider } from "@/lib/theme-context";
+import { CookieBanner } from "@/components/common/CookieBanner";
 import "./globals.css";
 
 /**
@@ -80,6 +81,7 @@ export default function RootLayout({
           <AuthProvider>
             <JournalProvider>
               {children}
+              <CookieBanner />
             </JournalProvider>
           </AuthProvider>
         </ThemeProvider>

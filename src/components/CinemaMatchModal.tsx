@@ -16,16 +16,12 @@ import { useState, useMemo } from "react";
 import {
   X,
   Users,
-  Sparkles,
   Heart,
   Flame,
   Film,
-  Star,
-  Clock,
   Plus,
   ArrowRight,
   CheckCircle2,
-  Share2,
 } from "lucide-react";
 import type { MovieEntry } from "@/lib/types";
 import { decodeSharePayload, type SharedJournalPayload } from "@/lib/share-utils";

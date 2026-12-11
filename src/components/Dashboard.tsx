@@ -47,7 +47,6 @@ import {
   Database,
   Layers,
   Users,
-  Sparkles,
   User,
 } from "lucide-react";
 import { useJournal } from "@/lib/journal-context";
@@ -66,7 +65,6 @@ const ToWatchShelf = dynamic(() => import("@/components/ToWatchShelf"), { ssr: f
 const AnalyticsDashboard = dynamic(() => import("@/components/AnalyticsDashboard"), { ssr: false });
 const MediaDetailModal = dynamic(() => import("@/components/MediaDetailModal"), { ssr: false });
 const ShareModal = dynamic(() => import("@/components/ShareModal"), { ssr: false });
-const AuthModal = dynamic(() => import("@/components/AuthModal"), { ssr: false });
 const ImportExportModal = dynamic(
   () => import("@/components/ImportExportModal").then((m) => m.ImportExportModal),
   { ssr: false }
@@ -102,7 +100,8 @@ export type NavKey =
   | "profile";
 
 import Link from "next/link";
-import { MovieImage } from "./common/MovieImage";
+import { LoadingScreen } from "./common/LoadingScreen";
+import { RevealCard } from "./common/RevealCard";
 
 export default function Dashboard() {
   const { entries, isLoaded } = useJournal();
@@ -110,7 +109,6 @@ export default function Dashboard() {
   const [activeNav, setActiveNav] = useState<NavKey>("watching");
   const [isBurgerMenuOpen, setIsBurgerMenuOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
   const [watchingTypeFilter, setWatchingTypeFilter] = useState<"all" | "tv" | "movie">("all");
@@ -331,14 +329,10 @@ export default function Dashboard() {
 
   if (!isLoaded) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#0B0B0F]">
-        <div className="flex flex-col items-center gap-3">
-          <div className="p-4 rounded-2xl bg-[#D97706]/15">
-            <FilmIcon className="w-8 h-8 text-[#D97706] " />
-          </div>
-          <p className="text-sm text-[#A1A1AA]">Loading your journal...</p>
-        </div>
-      </div>
+      <LoadingScreen
+        statusLabel="Syncing cinema journal"
+        detailLabel={user ? "Cloud ledger" : "Local archive"}
+      />
     );
   }
 
@@ -683,6 +677,24 @@ export default function Dashboard() {
                 </div>
               </button>
             </div>
+          </div>
+
+          {/* Legal & Privacy */}
+          <div className="px-3 pt-1 flex items-center gap-4 text-xs text-stone-400">
+            <Link
+              href="/privacy"
+              onClick={() => setIsBurgerMenuOpen(false)}
+              className="hover:text-white transition-colors"
+            >
+              Privacy Policy
+            </Link>
+            <Link
+              href="/cookies"
+              onClick={() => setIsBurgerMenuOpen(false)}
+              className="hover:text-white transition-colors"
+            >
+              Cookies Policy
+            </Link>
           </div>
 
           {/* Theme / Appearance Toggle */}
@@ -1434,7 +1446,7 @@ export default function Dashboard() {
       {activeNav === "movies" && (
         <main className="max-w-[1720px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-6 space-y-6">
           {watchedMovies.length > 0 ? (
-            <WatchedShelf entries={watchedMovies} defaultMediaType="movie" hideMediaTypeFilter />
+            <WatchedShelf entries={watchedMovies} defaultMediaType="movie" hideMediaTypeFilter useRevealCards />
           ) : (
             <EmptySection
               icon={<FilmIcon className="w-10 h-10 text-stone-400/40" />}
@@ -1450,7 +1462,7 @@ export default function Dashboard() {
       {activeNav === "series" && (
         <main className="max-w-[1720px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-6 space-y-6">
           {watchedSeries.length > 0 ? (
-            <WatchedShelf entries={watchedSeries} defaultMediaType="tv" hideMediaTypeFilter />
+            <WatchedShelf entries={watchedSeries} defaultMediaType="tv" hideMediaTypeFilter useRevealCards />
           ) : (
             <EmptySection
               icon={<Tv className="w-10 h-10 text-amber-400/40" />}
@@ -1791,13 +1803,6 @@ export default function Dashboard() {
       <SearchModal
         isOpen={isSearchOpen}
         onClose={() => setIsSearchOpen(false)}
-        defaultShelf={activeNav === "toWatch" ? "toWatch" : "watching"}
-      />
-
-      {/* ── Auth Modal ──────────────────────────────────────────── */}
-      <AuthModal
-        isOpen={isAuthOpen}
-        onClose={() => setIsAuthOpen(false)}
       />
 
       {/* ── Media Detail Modal ──────────────────────────────────── */}
@@ -1839,6 +1844,19 @@ export default function Dashboard() {
         onClose={() => setIsCinemaMatchOpen(false)}
         myEntries={entries}
       />
+
+      {/* ── Subtle Legal & Policy Footer ────────────────────────── */}
+      <footer className="max-w-[1720px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-6 mt-8 border-t border-[var(--color-midnight-border)]/70 flex flex-wrap items-center justify-between gap-3 text-xs text-[var(--color-midnight-muted)]">
+        <span>Couch Critics • Personal Cinema Journal</span>
+        <div className="flex items-center gap-4">
+          <Link href="/privacy" className="hover:text-[var(--color-foreground)] transition-colors">
+            Privacy Policy
+          </Link>
+          <Link href="/cookies" className="hover:text-[var(--color-foreground)] transition-colors">
+            Cookies &amp; Storage Policy
+          </Link>
+        </div>
+      </footer>
     </div>
   );
 }
@@ -1862,44 +1880,42 @@ function PosterCard({
   return (
     <div
       onClick={onClick}
-      className="poster-card group stagger-item cursor-pointer transition-[border-color] duration-150"
+      className="group stagger-item cursor-pointer relative hover:z-30"
       style={{ animationDelay: `${index * 30}ms` }}
     >
-      <div className="poster-card-image relative overflow-hidden bg-stone-900 rounded-xl">
-        <MovieImage
-          src={entry.tmdb.posterUrl}
-          alt={entry.tmdb.title}
-          title={entry.tmdb.title}
-          mediaType={entry.tmdb.mediaType}
-          className="w-full h-full object-cover "
-          fallbackIconClassName="w-8 h-8 text-stone-700"
-        />
-
-        {/* TV Series Episode Progress Bar */}
-        {isTV && entry.shelf === "watching" && entry.progress && (
-          <div className="absolute bottom-0 left-0 right-0 h-1.5 bg-stone-950/80 z-10 border-t border-black/40">
-            <div
-              className="h-full bg-[#D97706]"
-              style={{
-                width: `${Math.min(
-                  100,
-                  Math.round(
-                    ((entry.progress.watchedEpisodes?.length || entry.progress.currentEpisode || 0) /
-                      (entry.progress.totalEpisodes || entry.tmdb.totalEpisodes || 10)) *
-                      100
-                  )
-                )}%`,
-              }}
-            />
-          </div>
-        )}
-
-        {/* Hover overlay with click prompt */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-end justify-center pb-2">
-          <span className="text-[10px] text-[#A1A1AA] font-medium">Click for details</span>
-        </div>
-      </div>
-      <div className="poster-card-info p-2">
+      <RevealCard
+        size="poster"
+        posterUrl={entry.tmdb.posterUrl}
+        mediaType={entry.tmdb.mediaType}
+        title={entry.tmdb.title}
+        subtitle={[
+          entry.tmdb.releaseYear,
+          isTV ? "TV Series" : "Movie",
+        ]
+          .filter(Boolean)
+          .join(" • ")}
+        description={entry.tmdb.overview}
+        frontOverlay={
+          isTV && entry.shelf === "watching" && entry.progress ? (
+            <div className="absolute bottom-0 left-0 right-0 h-1.5 bg-stone-950/80 z-10 border-t border-black/40">
+              <div
+                className="h-full bg-[#D97706]"
+                style={{
+                  width: `${Math.min(
+                    100,
+                    Math.round(
+                      ((entry.progress.watchedEpisodes?.length || entry.progress.currentEpisode || 0) /
+                        (entry.progress.totalEpisodes || entry.tmdb.totalEpisodes || 10)) *
+                        100
+                    )
+                  )}%`,
+                }}
+              />
+            </div>
+          ) : null
+        }
+      />
+      <div className="poster-card-info p-2 rounded-b-xl border border-t-0 border-[#292932] mt-[-2px]">
         <p className="text-xs font-medium text-white truncate group-hover:text-[#F5F5F5] transition-colors">
           {entry.tmdb.title}
         </p>

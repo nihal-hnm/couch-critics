@@ -9,7 +9,7 @@
 
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useMemo } from "react";
 import {
   Play,
   CheckCircle2,
@@ -29,7 +29,7 @@ import { useJournal } from "@/lib/journal-context";
 import { getCachedTVSeasons } from "@/lib/tv-seasons-cache";
 import MediaDetailModal from "./MediaDetailModal";
 import { MovieImage } from "./common/MovieImage";
-import { getOptimizedImageUrl } from "@/lib/image-utils";
+import { revealCardStyles } from "./common/RevealCard";
 import { WhereToWatch } from "./common/WhereToWatch";
 
 interface WatchingShelfProps {
@@ -273,9 +273,18 @@ export default function WatchingShelf({ entries }: WatchingShelfProps) {
           return (
             <div
               key={entry.id}
-              className="bg-[#15151C] hover:bg-[#181820] border border-[#292932] hover:border-zinc-700/80 rounded-2xl overflow-hidden flex flex-col justify-between shadow-md hover:shadow-xl transition-all relative h-full group"
+              className={`${revealCardStyles.posterHoverHost} bg-[#15151C] hover:bg-[#181820] border border-[#292932] hover:border-zinc-700/80 rounded-2xl overflow-hidden flex flex-col justify-between shadow-md hover:shadow-xl transition-all relative h-full group`}
               style={{ animationDelay: `${index * 80}ms` }}
             >
+              <div className={revealCardStyles.posterHoverPanel}>
+                <p className={revealCardStyles.cardTitle}>{entry.tmdb.title}</p>
+                <p className={revealCardStyles.cardMeta}>
+                  {[isMovie ? "Movie" : "TV Series", entry.tmdb.releaseYear].filter(Boolean).join(" • ")}
+                </p>
+                <p className={revealCardStyles.cardDescription}>
+                  {entry.tmdb.overview || "No overview available for this title."}
+                </p>
+              </div>
               {/* ── Card Header: Ambient Backdrop + Full Poster + Info ── */}
               <div
                 className="relative p-4 sm:p-5 overflow-hidden cursor-pointer flex-1 flex flex-col justify-between"
@@ -283,7 +292,7 @@ export default function WatchingShelf({ entries }: WatchingShelfProps) {
               >
                 <div className="relative z-10 flex gap-4 sm:gap-5 items-start flex-1">
                   {/* ── FULL UNZOOMED COVER POSTER ── */}
-                  <div className="w-28 sm:w-32 aspect-[2/3] rounded-xl overflow-hidden shadow-sm border border-white/10 shrink-0 bg-[#0B0B0F]">
+                  <div className={`${revealCardStyles.posterHoverTrigger} w-28 sm:w-32 aspect-[2/3] rounded-xl overflow-hidden shadow-sm border border-white/10 shrink-0 bg-[#0B0B0F]`}>
                     <MovieImage
                       src={entry.tmdb.posterUrl}
                       alt={entry.tmdb.title}

@@ -28,6 +28,7 @@ import type { MovieEntry } from "@/lib/types";
 import { decodeSharePayload, type SharedJournalPayload } from "@/lib/share-utils";
 import { STARTER_ENTRIES } from "@/lib/starter-data";
 import ThemeToggle from "@/components/ThemeToggle";
+import { LoadingScreen } from "@/components/common/LoadingScreen";
 
 export default function SharePage() {
   const [payload, setPayload] = useState<SharedJournalPayload | null>(null);
@@ -374,10 +375,11 @@ export default function SharePage() {
       {/* ══ MAIN MEDIA GRID ══ */}
       <main className="max-w-[1720px] mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 flex-1">
         {isLoading ? (
-          <div className="flex flex-col items-center justify-center py-20 text-center">
-            <div className="w-10 h-10 border-2 border-red-500 border-t-transparent rounded-full animate-spin mb-4" />
-            <p className="text-sm text-slate-500 dark:text-zinc-400 font-mono">Loading shared journal...</p>
-          </div>
+          <LoadingScreen
+            variant="section"
+            statusLabel="Loading shared collection"
+            detailLabel="Decoding journal"
+          />
         ) : sortedEntries.length === 0 ? (
           <div className="p-16 text-center rounded-2xl bg-white dark:bg-[#15151C] border border-[#E2E8F0] dark:border-[#292932] max-w-lg mx-auto shadow-sm">
             <Film className="w-10 h-10 text-slate-400 dark:text-zinc-600 mx-auto mb-3" />
@@ -712,13 +714,25 @@ export default function SharePage() {
           <p className="max-w-md mx-auto text-[11px] leading-relaxed">
             Your personal, private movie & TV journal. Track episodes with pinpoint precision, curate backlogs, and share cinema passion with friends.
           </p>
-          <div className="pt-2">
+          <div className="pt-2 flex flex-wrap items-center justify-center gap-4">
             <Link
               href="/"
               className="inline-flex items-center gap-1 text-xs text-red-600 hover:text-red-700 dark:text-amber-400 dark:hover:text-amber-300 font-semibold"
             >
               <span>Get Started Free on Couch Critics</span>
               <ChevronRight className="w-3.5 h-3.5" />
+            </Link>
+            <Link
+              href="/privacy"
+              className="text-xs text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white transition-colors"
+            >
+              Privacy Policy
+            </Link>
+            <Link
+              href="/cookies"
+              className="text-xs text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white transition-colors"
+            >
+              Cookies Policy
             </Link>
           </div>
         </div>

@@ -39,12 +39,14 @@ import { formatHours } from "@/lib/stats";
 import { getCachedTVSeasons } from "@/lib/tv-seasons-cache";
 import MediaDetailModal from "./MediaDetailModal";
 import { MovieImage } from "./common/MovieImage";
+import { RevealCard, revealCardStyles } from "./common/RevealCard";
 import { WhereToWatch } from "./common/WhereToWatch";
 
 interface WatchedShelfProps {
   entries: MovieEntry[];
   defaultMediaType?: "all" | "movie" | "tv";
   hideMediaTypeFilter?: boolean;
+  useRevealCards?: boolean;
 }
 
 type SortOption = "recent" | "rating" | "title" | "year";
@@ -54,6 +56,7 @@ export default function WatchedShelf({
   entries,
   defaultMediaType = "all",
   hideMediaTypeFilter = false,
+  useRevealCards = false,
 }: WatchedShelfProps) {
   const { updateReview, removeEntry, moveToShelf } = useJournal();
   const [selectedEntry, setSelectedEntry] = useState<MovieEntry | null>(null);
@@ -197,18 +200,63 @@ export default function WatchedShelf({
   }
 
   // ─── Individual Card Renderer ──────────────────────────────────────────────
+  const cardGridClassName = useRevealCards
+    ? "grid gap-5 grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 py-2"
+    : "grid gap-4 sm:grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-4";
+
   function renderCard(entry: MovieEntry, idx: number) {
+    if (useRevealCards) {
+      return (
+        <div key={entry.id} className="relative hover:z-30">
+          <RevealCard
+            size="poster"
+            posterUrl={entry.tmdb.posterUrl}
+            mediaType={entry.tmdb.mediaType}
+            title={entry.tmdb.title}
+            subtitle={[entry.tmdb.releaseYear, entry.tmdb.director].filter(Boolean).join(" • ")}
+            description={entry.tmdb.overview}
+            onClick={() => setSelectedEntry(entry)}
+            frontOverlay={
+              <>
+                {entry.review?.rating ? (
+                  <div className="keep-white absolute top-2 right-2 px-1.5 py-0.5 rounded-md bg-black/80 text-[10px] font-bold font-mono text-[#F5C542] border border-[#F5C542]/30 flex items-center gap-0.5">
+                    <Star className="w-2.5 h-2.5 fill-[#F5C542]" />
+                    <span>{entry.review.rating}</span>
+                  </div>
+                ) : null}
+                <div className="keep-white absolute bottom-0 left-0 right-0 p-2.5 bg-gradient-to-t from-black/95 via-black/60 to-transparent">
+                  <p className="text-xs font-semibold text-white truncate">{entry.tmdb.title}</p>
+                  {entry.tmdb.releaseYear && (
+                    <p className="text-[10px] text-stone-300 font-mono">{entry.tmdb.releaseYear}</p>
+                  )}
+                </div>
+              </>
+            }
+          />
+        </div>
+      );
+    }
+
     const isTV = entry.tmdb.mediaType === "tv";
     return (
       <div
         key={entry.id}
         onClick={() => setSelectedEntry(entry)}
-        className="bg-[#15151C]/90 hover:bg-[#181820] border border-[#292932] hover:border-zinc-700/80 rounded-2xl overflow-hidden shadow-md hover:shadow-xl transition-all poster-lift stagger-item cursor-pointer group flex flex-col justify-between"
+        className={`${revealCardStyles.posterHoverHost} bg-[#15151C]/90 hover:bg-[#181820] border border-[#292932] hover:border-zinc-700/80 rounded-2xl overflow-hidden shadow-md hover:shadow-xl transition-all poster-lift stagger-item cursor-pointer group flex flex-col justify-between`}
         style={{ animationDelay: `${idx * 40}ms` }}
       >
+        <div className={revealCardStyles.posterHoverPanel}>
+          <p className={revealCardStyles.cardTitle}>{entry.tmdb.title}</p>
+          <p className={revealCardStyles.cardMeta}>
+            {[isTV ? "TV Series" : "Movie", entry.tmdb.releaseYear].filter(Boolean).join(" • ")}
+          </p>
+          <p className={revealCardStyles.cardDescription}>
+            {entry.tmdb.overview || "No overview available for this title."}
+          </p>
+        </div>
         <div className="flex gap-4 p-4 items-start">
           {/* Poster with hover lift */}
-          <div className="relative shrink-0 group/poster w-24 aspect-[2/3] rounded-xl overflow-hidden shadow-md bg-[#0B0B0F] border border-white/10">
+          <div className={`${revealCardStyles.posterHoverTrigger} relative shrink-0 group/poster w-24 aspect-[2/3] rounded-xl overflow-hidden shadow-md bg-[#0B0B0F] border border-white/10`}>
             <MovieImage
               src={entry.tmdb.posterUrl}
               alt={entry.tmdb.title}
@@ -642,7 +690,7 @@ export default function WatchedShelf({
 
             {sortedMovies.length > 0 ? (
               <>
-                <div className="grid gap-4 sm:grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-4">
+                <div className={cardGridClassName}>
                   {sortedMovies.slice(0, visibleCount).map((entry, idx) => renderCard(entry, idx))}
                 </div>
                 {sortedMovies.length > visibleCount && (
@@ -679,7 +727,7 @@ export default function WatchedShelf({
 
             {sortedSeries.length > 0 ? (
               <>
-                <div className="grid gap-4 sm:grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-4">
+                <div className={cardGridClassName}>
                   {sortedSeries.slice(0, visibleCount).map((entry, idx) => renderCard(entry, idx))}
                 </div>
                 {sortedSeries.length > visibleCount && (
@@ -705,7 +753,7 @@ export default function WatchedShelf({
         <div>
           {combinedEntries.length > 0 ? (
             <>
-              <div className="grid gap-4 sm:grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-4">
+              <div className={cardGridClassName}>
                 {combinedEntries.slice(0, visibleCount).map((entry, idx) => renderCard(entry, idx))}
               </div>
               {combinedEntries.length > visibleCount && (

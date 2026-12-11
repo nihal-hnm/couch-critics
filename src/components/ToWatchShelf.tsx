@@ -28,7 +28,7 @@ import type { MovieEntry } from "@/lib/types";
 import { useJournal } from "@/lib/journal-context";
 import MediaDetailModal from "./MediaDetailModal";
 import { MovieImage } from "./common/MovieImage";
-import { getOptimizedImageUrl } from "@/lib/image-utils";
+import { RevealCard } from "./common/RevealCard";
 import { WhereToWatch } from "./common/WhereToWatch";
 
 interface ToWatchShelfProps {
@@ -306,92 +306,75 @@ export default function ToWatchShelf({ entries }: ToWatchShelfProps) {
         {filteredEntries.map((entry, index) => (
           <div
             key={entry.id}
-            onClick={() => setSelectedEntry(entry)}
-            className="group relative rounded-xl overflow-hidden border border-[#292932] bg-[#15151C] poster-lift stagger-item cursor-pointer"
+            className="relative stagger-item hover:z-30"
             style={{ animationDelay: `${index * 50}ms` }}
           >
-            {/* Poster */}
-            <div className="w-full aspect-[2/3] bg-[#0B0B0F] overflow-hidden">
-              <MovieImage
-                src={entry.tmdb.posterUrl}
-                alt={entry.tmdb.title}
-                title={entry.tmdb.title}
-                mediaType={entry.tmdb.mediaType}
-                className="w-full h-full object-cover transition-transform duration-300"
-                fallbackIconClassName="w-10 h-10 text-stone-700"
-              />
-            </div>
-
-            {/* Hover overlay — subtle cinema gradient */}
-            <div className="absolute inset-0 bg-gradient-to-t from-[#0B0B0F] via-[#0B0B0F]/85 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-3">
-              <h4 className="text-sm font-semibold text-[#F5F5F5] leading-tight">
-                {entry.tmdb.title}
-              </h4>
-              <p className="text-xs text-[#A1A1AA] mt-1">
-                {entry.tmdb.releaseYear}
-                {entry.tmdb.runtime > 0 && ` · ${entry.tmdb.runtime}m`}
-              </p>
-
-              <div className="mt-2" onClick={(e) => e.stopPropagation()}>
-                <WhereToWatch
-                  tmdbId={entry.tmdb.tmdbId}
-                  title={entry.tmdb.title}
-                  mediaType={entry.tmdb.mediaType}
-                  variant="compact"
-                />
-              </div>
-
-              <div className="flex gap-1.5 mt-2.5" onClick={(e) => e.stopPropagation()}>
-                <button
-                  onClick={() => moveToShelf(entry.id, "watching")}
-                  className="flex-1 flex items-center justify-center gap-1 text-xs bg-[#D97706] hover:bg-[#F59E0B] text-white py-1.5 rounded-lg transition-colors cursor-pointer"
-                  title="Start watching"
-                >
-                  <Play className="w-3 h-3" />
-                </button>
-                <button
-                  onClick={() =>
-                    moveToShelf(entry.id, "watched", {
-                      rating: 0,
-                      notes: "",
-                      tags: [],
-                      dateCompleted: new Date().toISOString(),
-                    })
-                  }
-                  className="flex-1 flex items-center justify-center gap-1 text-xs bg-white/10 hover:bg-white/20 text-[#F5F5F5] py-1.5 rounded-lg transition-colors border border-[#292932] cursor-pointer"
-                  title="Mark as watched"
-                >
-                  <CheckCircle2 className="w-3 h-3 text-[#F5C542]" />
-                </button>
-                <button
-                  onClick={() => removeEntry(entry.id)}
-                  className="flex items-center justify-center text-xs bg-white/10 hover:bg-[#D97706] text-[#A1A1AA] hover:text-white py-1.5 px-2 rounded-lg transition-colors border border-[#292932] cursor-pointer"
-                  title="Remove"
-                >
-                  <Trash2 className="w-3 h-3" />
-                </button>
-              </div>
-            </div>
-
-            {/* Runtime badge */}
-            {entry.tmdb.runtime > 0 && (
-              <div className="absolute top-2 right-2 bg-black/80 text-[10px] text-[#F5F5F5] border border-[#292932] px-1.5 py-0.5 rounded-md flex items-center gap-1">
-                <Clock className="w-2.5 h-2.5" />
-                {entry.tmdb.runtime}m
-              </div>
-            )}
-
-            {/* Title below poster (always visible) */}
-            <div className="absolute bottom-0 left-0 right-0 p-2.5 bg-gradient-to-t from-black/95 to-transparent group-hover:opacity-0 transition-opacity">
-              <p className="text-xs font-medium text-[#F5F5F5] truncate">
-                {entry.tmdb.title}
-              </p>
-              {entry.tmdb.releaseYear && (
-                <p className="text-[10px] text-[#A1A1AA]">
-                  {entry.tmdb.releaseYear}
-                </p>
-              )}
-            </div>
+            <RevealCard
+              size="poster"
+              posterUrl={entry.tmdb.posterUrl}
+              mediaType={entry.tmdb.mediaType}
+              title={entry.tmdb.title}
+              subtitle={[
+                entry.tmdb.releaseYear,
+                entry.tmdb.runtime > 0 ? `${entry.tmdb.runtime}m` : "",
+              ]
+                .filter(Boolean)
+                .join(" • ")}
+              description={entry.tmdb.overview}
+              onClick={() => setSelectedEntry(entry)}
+              frontOverlay={
+                <>
+                  {entry.tmdb.runtime > 0 && (
+                    <div className="keep-white absolute top-2 right-2 bg-black/80 text-[10px] text-white border border-[#292932] px-1.5 py-0.5 rounded-md flex items-center gap-1">
+                      <Clock className="w-2.5 h-2.5" />
+                      {entry.tmdb.runtime}m
+                    </div>
+                  )}
+                  <div className="keep-white absolute bottom-0 left-0 right-0 p-2.5 bg-gradient-to-t from-black/95 to-transparent">
+                    <p className="text-xs font-medium text-white truncate">
+                      {entry.tmdb.title}
+                    </p>
+                    {entry.tmdb.releaseYear && (
+                      <p className="text-[10px] text-stone-300">
+                        {entry.tmdb.releaseYear}
+                      </p>
+                    )}
+                  </div>
+                </>
+              }
+              footer={
+                <div className="flex gap-1.5">
+                  <button
+                    onClick={() => moveToShelf(entry.id, "watching")}
+                    className="keep-white flex-1 flex items-center justify-center gap-1 text-xs bg-[#D97706] hover:bg-[#F59E0B] text-white py-1.5 rounded-lg transition-colors cursor-pointer"
+                    title="Start watching"
+                  >
+                    <Play className="w-3 h-3" />
+                  </button>
+                  <button
+                    onClick={() =>
+                      moveToShelf(entry.id, "watched", {
+                        rating: 0,
+                        notes: "",
+                        tags: [],
+                        dateCompleted: new Date().toISOString(),
+                      })
+                    }
+                    className="flex-1 flex items-center justify-center gap-1 text-xs bg-[var(--color-background)] hover:bg-[#D97706]/15 text-[var(--color-foreground)] border border-[var(--color-midnight-border)] py-1.5 rounded-lg transition-colors cursor-pointer"
+                    title="Mark as watched"
+                  >
+                    <CheckCircle2 className="w-3 h-3 text-[#F5C542]" />
+                  </button>
+                  <button
+                    onClick={() => removeEntry(entry.id)}
+                    className="flex items-center justify-center text-xs bg-[var(--color-background)] hover:bg-red-500 text-[var(--color-midnight-muted)] hover:text-white py-1.5 px-2 rounded-lg transition-colors border border-[var(--color-midnight-border)] cursor-pointer"
+                    title="Remove"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </button>
+                </div>
+              }
+            />
           </div>
         ))}
       </div>
