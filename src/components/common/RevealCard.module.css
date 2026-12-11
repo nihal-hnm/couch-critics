@@ -3,11 +3,28 @@
  * MIT License, Copyright (c) gharsh11032000 (Harsh Gupta)
  */
 
-.card {
+.cardWrap {
   position: relative;
   width: 300px;
   max-width: 100%;
   height: 200px;
+}
+
+.cardWrapPoster {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2 / 3;
+}
+
+.cardWrap:hover,
+.cardWrap:focus-within {
+  z-index: 30;
+}
+
+.card {
+  position: relative;
+  width: 100%;
+  height: 100%;
   background: var(--color-midnight-card, #15151c);
   border: 1px solid var(--color-midnight-border, #292932);
   border-radius: 10px;
@@ -15,14 +32,14 @@
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  transition: all 0.6s cubic-bezier(0.23, 1, 0.320, 1);
+  transition: transform 0.6s cubic-bezier(0.23, 1, 0.320, 1),
+    box-shadow 0.6s cubic-bezier(0.23, 1, 0.320, 1),
+    border-color 0.6s cubic-bezier(0.23, 1, 0.320, 1);
   cursor: pointer;
 }
 
 .cardPoster {
-  width: 100%;
-  height: auto;
-  aspect-ratio: 2 / 3;
+  /* Sizing controlled by .cardWrapPoster */
 }
 
 .cardFront {
@@ -35,7 +52,8 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  transition: all 0.6s cubic-bezier(0.23, 1, 0.320, 1);
+  transition: transform 0.6s cubic-bezier(0.23, 1, 0.320, 1),
+    opacity 0.6s cubic-bezier(0.23, 1, 0.320, 1);
 }
 
 .cardFrontWithPoster {
@@ -46,7 +64,7 @@
   width: 48px;
   fill: var(--color-midnight-muted, #a1a1aa);
   flex-shrink: 0;
-  transition: all 0.6s cubic-bezier(0.23, 1, 0.320, 1);
+  transition: transform 0.6s cubic-bezier(0.23, 1, 0.320, 1);
 }
 
 .cardFrontLabel {
@@ -62,14 +80,15 @@
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  transition: all 0.6s cubic-bezier(0.23, 1, 0.320, 1);
+  transition: transform 0.6s cubic-bezier(0.23, 1, 0.320, 1),
+    opacity 0.6s cubic-bezier(0.23, 1, 0.320, 1);
 }
 
-.card:hover {
+.cardWrap:hover .card,
+.cardWrap:focus-within .card {
   transform: rotate(-5deg) scale(1.08);
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
   border-color: rgba(217, 119, 6, 0.45);
-  z-index: 30;
 }
 
 .cardContent {
@@ -84,7 +103,9 @@
   background-color: var(--color-midnight-card, #15151c);
   color: var(--color-midnight-text, #f5f5f5);
   opacity: 0;
-  transition: all 0.6s cubic-bezier(0.23, 1, 0.320, 1);
+  pointer-events: none;
+  transition: transform 0.6s cubic-bezier(0.23, 1, 0.320, 1),
+    opacity 0.6s cubic-bezier(0.23, 1, 0.320, 1);
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
@@ -96,9 +117,11 @@
   padding: 14px;
 }
 
-.card:hover .cardContent {
+.cardWrap:hover .cardContent,
+.cardWrap:focus-within .cardContent {
   transform: translate(-50%, -50%) rotate(0deg);
   opacity: 1;
+  pointer-events: auto;
 }
 
 .cardTitle {
@@ -151,14 +174,15 @@
   flex-shrink: 0;
 }
 
-.card:hover .cardFront {
+.cardWrap:hover .cardFront,
+.cardWrap:focus-within .cardFront {
   transform: scale(0) rotate(-45deg);
   opacity: 0;
 }
 
-.card:hover svg.cardFallbackSvg {
-  scale: 0;
-  transform: rotate(-45deg);
+.cardWrap:hover svg.cardFallbackSvg,
+.cardWrap:focus-within svg.cardFallbackSvg {
+  transform: scale(0) rotate(-45deg);
 }
 
 /* Poster-triggered card overlay (used inside horizontal Archive / Watching cards) */
@@ -171,7 +195,7 @@
   transition: transform 0.45s cubic-bezier(0.23, 1, 0.320, 1);
 }
 
-.posterHoverHost:has(.posterHoverTrigger:hover) .posterHoverTrigger {
+.posterHoverTriggerActive {
   transform: rotate(-4deg) scale(1.04);
 }
 
@@ -187,21 +211,22 @@
   opacity: 0;
   transform: rotate(-6deg) scale(0.95);
   pointer-events: none;
-  transition: all 0.45s cubic-bezier(0.23, 1, 0.320, 1);
+  transition: transform 0.45s cubic-bezier(0.23, 1, 0.320, 1),
+    opacity 0.45s cubic-bezier(0.23, 1, 0.320, 1);
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
-  z-index: 25;
+  z-index: 40;
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
 }
 
-.posterHoverHost:has(.posterHoverTrigger:hover) .posterHoverPanel {
+.posterHoverPanelOpen {
   opacity: 1;
   transform: rotate(0deg) scale(1);
 }
 
-:global(.light) .card:hover,
-:global([data-theme="light"]) .card:hover,
+:global(.light) .cardWrap:hover .card,
+:global([data-theme="light"]) .cardWrap:hover .card,
 :global(.light) .posterHoverPanel,
 :global([data-theme="light"]) .posterHoverPanel {
   box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);

@@ -632,7 +632,7 @@ export default function MediaDetailModal({
         <div className="relative h-48 sm:h-64 shrink-0 overflow-hidden keep-white">
           {entry.tmdb.backdropUrl || entry.tmdb.posterUrl ? (
             <img
-              src={getOptimizedImageUrl(entry.tmdb.backdropUrl || entry.tmdb.posterUrl || "")}
+              src={getOptimizedImageUrl(entry.tmdb.backdropUrl || entry.tmdb.posterUrl || "", "w780")}
               alt={entry.tmdb.title}
               referrerPolicy="no-referrer"
               className="w-full h-full object-cover object-center filter brightness-60"

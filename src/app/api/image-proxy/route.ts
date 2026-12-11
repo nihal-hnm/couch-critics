@@ -46,6 +46,7 @@ export async function GET(request: NextRequest) {
 
   try {
     const upstreamRes = await fetch(parsed.toString(), {
+      signal: AbortSignal.timeout(5000),
       headers: {
         Accept: "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
         "User-Agent":

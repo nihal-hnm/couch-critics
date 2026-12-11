@@ -1,15 +1,21 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Film, Tv } from "lucide-react";
-import { getOptimizedImageUrl, getProxyImageUrl } from "@/lib/image-utils";
+import {
+  getDirectTmdbUrl,
+  getProxyImageUrl,
+  isImageProxyPreferred,
+  markImageProxyPreferred,
+  type TmdbImageSize,
+} from "@/lib/image-utils";
 import { searchMovies } from "@/lib/tmdb";
 
 interface MovieImageProps extends Omit<React.ImgHTMLAttributes<HTMLImageElement>, "src"> {
   src?: string | null;
   alt: string;
   mediaType?: "movie" | "tv";
-  size?: "w185" | "w342" | "w500" | "original";
+  size?: TmdbImageSize;
   fallbackIconClassName?: string;
   fallbackContainerClassName?: string;
   title?: string;
@@ -19,11 +25,10 @@ interface MovieImageProps extends Omit<React.ImgHTMLAttributes<HTMLImageElement>
  * High-Performance Resilient Movie / TV Cover Image Component
  *
  * Performance Features:
- *  - Primary: Ultra-fast direct TMDB CDN loading with size optimization ('w342' for cards, ~3x lighter)
- *  - Edge & Browser Caching: Loads directly from TMDB's edge without exhausting Next.js server connection limits
- *  - Asynchronous Decoding & Native Lazy Loading: Minimizes main thread layout shifts and pauses
- *  - Referrer-safe: Strips referrers to prevent CDN blocking
- *  - Fallback: On-demand fallback to `/api/image-proxy` only if direct TMDB CDN fails (e.g., DNS-blocked ISPs)
+ *  - Rewrites oversized TMDB URLs (/w500/, /original/) down to 'w342' / 'w185'
+ *  - Eagerly loads visible images without hiding progressive JPEG painting behind opacity-0
+ *  - Keyed state per `src` eliminates cascading reset effects
+ *  - Fast 2s fallback to `/api/image-proxy` + session-sticky switch if direct TMDB CDN stalls
  *  - Auto-heals missing covers gracefully
  */
 export function MovieImage({
@@ -37,17 +42,17 @@ export function MovieImage({
   title,
   ...props
 }: MovieImageProps) {
-  const [hasError, setHasError] = useState(false);
-  const [useProxyFallback, setUseProxyFallback] = useState(false);
-  const [autoHealedSrc, setAutoHealedSrc] = useState<string | null>(null);
-  const [isLoaded, setIsLoaded] = useState(false);
+  const imgRef = useRef<HTMLImageElement | null>(null);
+  const [errorForSrc, setErrorForSrc] = useState<string | null | undefined>(undefined);
+  const [proxyForSrc, setProxyForSrc] = useState<string | null | undefined>(undefined);
+  const [autoHealed, setAutoHealed] = useState<{
+    forSrc: string | null | undefined;
+    url: string;
+  } | null>(null);
 
-  useEffect(() => {
-    setHasError(false);
-    setUseProxyFallback(false);
-    setAutoHealedSrc(null);
-    setIsLoaded(false);
-  }, [src]);
+  const hasError = errorForSrc === src;
+  const autoHealedSrc = autoHealed && autoHealed.forSrc === src ? autoHealed.url : null;
+  const useProxyFallback = proxyForSrc === src || isImageProxyPreferred();
 
   // Auto-heal missing or broken poster URLs via TMDB title search
   useEffect(() => {
@@ -63,12 +68,11 @@ export function MovieImage({
           results.find((r) => r.posterUrl);
 
         if (matched?.posterUrl) {
-          setAutoHealedSrc(matched.posterUrl);
-          setHasError(false);
-          setUseProxyFallback(false);
+          setAutoHealed({ forSrc: src, url: matched.posterUrl });
+          setErrorForSrc(undefined);
         }
       })
-      .catch(() => { });
+      .catch(() => {});
 
     return () => {
       mounted = false;
@@ -76,8 +80,26 @@ export function MovieImage({
   }, [src, title, mediaType, hasError, autoHealedSrc]);
 
   const rawActiveSrc = src || autoHealedSrc;
-  const directCdnUrl = getOptimizedImageUrl(rawActiveSrc, size);
-  const proxyUrl = getProxyImageUrl(rawActiveSrc);
+  const directCdnUrl = getDirectTmdbUrl(rawActiveSrc, size);
+  const proxyUrl = getProxyImageUrl(rawActiveSrc, size);
+  const currentSrc = useProxyFallback ? proxyUrl : directCdnUrl;
+
+  // Fast 2s timeout fallback: if direct TMDB CDN stalls (common on throttled ISPs),
+  // switch immediately to /api/image-proxy and remember for the session.
+  useEffect(() => {
+    if (!currentSrc || useProxyFallback || hasError) return;
+    if (!directCdnUrl.includes("image.tmdb.org")) return;
+    if (imgRef.current?.complete && imgRef.current.naturalWidth > 0) return;
+
+    const timer = setTimeout(() => {
+      if (imgRef.current && (!imgRef.current.complete || imgRef.current.naturalWidth === 0)) {
+        markImageProxyPreferred();
+        setProxyForSrc(src);
+      }
+    }, 2000);
+
+    return () => clearTimeout(timer);
+  }, [src, currentSrc, directCdnUrl, useProxyFallback, hasError]);
 
   if (!rawActiveSrc || hasError) {
     return (
@@ -96,30 +118,23 @@ export function MovieImage({
     );
   }
 
-  const currentSrc = useProxyFallback ? proxyUrl : directCdnUrl;
-
   return (
-    <div className="relative w-full h-full overflow-hidden bg-stone-900">
-      {/* Subtle Shimmer Skeleton while loading */}
-      {!isLoaded && !hasError && (
-        <div className="absolute inset-0 bg-gradient-to-r from-stone-900 via-stone-800 to-stone-900 animate-pulse" />
-      )}
+    <div className="relative w-full h-full overflow-hidden bg-[#15151C]">
       <img
+        ref={imgRef}
         {...props}
         src={currentSrc || undefined}
         alt={alt}
-        loading={props.loading || "lazy"}
+        loading={props.loading || "eager"}
         decoding="async"
         referrerPolicy="no-referrer"
-        onLoad={() => setIsLoaded(true)}
-        className={`${className} transition-opacity duration-300 ${isLoaded ? "opacity-100" : "opacity-0"}`}
+        className={className}
         onError={() => {
           if (!useProxyFallback && proxyUrl && currentSrc !== proxyUrl) {
-            // If direct CDN fails (e.g. ISP censorship), fall back to proxy
-            setUseProxyFallback(true);
+            markImageProxyPreferred();
+            setProxyForSrc(src);
           } else {
-            // Both failed, render cinematic fallback placeholder
-            setHasError(true);
+            setErrorForSrc(src);
           }
         }}
       />
