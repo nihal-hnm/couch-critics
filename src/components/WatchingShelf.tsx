@@ -278,12 +278,10 @@ export default function WatchingShelf({ entries }: WatchingShelfProps) {
               className="bg-[#15151C] hover:bg-[#181820] border border-[#292932] hover:border-zinc-700/80 rounded-2xl overflow-hidden flex flex-col justify-between shadow-md hover:shadow-xl transition-all relative h-full group"
               style={{ animationDelay: `${index * 80}ms` }}
             >
-              {/* ── Card Header: Poster + Info (Hovering reveals overview) ── */}
+              {/* ── Card Header: Ambient Backdrop + Full Poster + Info ── */}
               <div
                 className="relative p-4 sm:p-5 overflow-hidden cursor-pointer flex-1 flex flex-col justify-between"
                 onClick={() => setSelectedEntry(entry)}
-                onMouseEnter={() => setHoveredOverviewId(entry.id)}
-                onMouseLeave={() => setHoveredOverviewId((prev) => (prev === entry.id ? null : prev))}
               >
                 <div
                   className={`${revealCardStyles.posterHoverPanel} ${
@@ -302,6 +300,8 @@ export default function WatchingShelf({ entries }: WatchingShelfProps) {
                 <div className="relative z-10 flex gap-4 sm:gap-5 items-start flex-1">
                   {/* ── FULL UNZOOMED COVER POSTER ── */}
                   <div
+                    onMouseEnter={() => setHoveredOverviewId(entry.id)}
+                    onMouseLeave={() => setHoveredOverviewId((prev) => (prev === entry.id ? null : prev))}
                     className={`${revealCardStyles.posterHoverTrigger} ${
                       isOverviewOpen ? revealCardStyles.posterHoverTriggerActive : ""
                     } w-28 sm:w-32 aspect-[2/3] rounded-xl overflow-hidden shadow-sm border border-white/10 shrink-0 bg-[#0B0B0F]`}
@@ -328,10 +328,8 @@ export default function WatchingShelf({ entries }: WatchingShelfProps) {
 
                         {/* Top quick action: Remove only (uncluttered) */}
                         <div
-                          className="flex items-center gap-1.5 z-50"
+                          className="flex items-center gap-1.5 z-10"
                           onClick={(e) => e.stopPropagation()}
-                          onMouseEnter={() => setHoveredOverviewId(null)}
-                          onMouseLeave={() => setHoveredOverviewId(entry.id)}
                         >
                           <button
                             onClick={() => removeEntry(entry.id)}
@@ -368,10 +366,8 @@ export default function WatchingShelf({ entries }: WatchingShelfProps) {
 
                       {/* Where to Watch - Fixed min-height container for consistent card height */}
                       <div
-                        className="mt-2 min-h-[36px] flex items-center relative z-50"
+                        className="mt-2 min-h-[36px] flex items-center"
                         onClick={(e) => e.stopPropagation()}
-                        onMouseEnter={() => setHoveredOverviewId(null)}
-                        onMouseLeave={() => setHoveredOverviewId(entry.id)}
                       >
                         <WhereToWatch
                           tmdbId={entry.tmdb.tmdbId}
@@ -384,7 +380,7 @@ export default function WatchingShelf({ entries }: WatchingShelfProps) {
 
                     {/* Hint to open details */}
                     <div className="mt-2 text-[11px] text-white/40 flex items-center gap-1 font-medium">
-                      <span>Hover for overview · Click for details</span>
+                      <span>Hover poster for overview · Click for details</span>
                       <ChevronRight className="w-3 h-3" />
                     </div>
                   </div>

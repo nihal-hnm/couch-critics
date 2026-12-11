@@ -244,8 +244,6 @@ export default function WatchedShelf({
       <div
         key={entry.id}
         onClick={() => setSelectedEntry(entry)}
-        onMouseEnter={() => setHoveredOverviewId(entry.id)}
-        onMouseLeave={() => setHoveredOverviewId((prev) => (prev === entry.id ? null : prev))}
         className="relative bg-[#15151C]/90 hover:bg-[#181820] border border-[#292932] hover:border-zinc-700/80 rounded-2xl overflow-hidden shadow-md hover:shadow-xl transition-all poster-lift stagger-item cursor-pointer group flex flex-col justify-between"
         style={{ animationDelay: `${idx * 40}ms` }}
       >
@@ -263,8 +261,10 @@ export default function WatchedShelf({
           </p>
         </div>
         <div className="flex gap-4 p-4 items-start">
-          {/* Poster with hover lift */}
+          {/* Poster with hover reveal */}
           <div
+            onMouseEnter={() => setHoveredOverviewId(entry.id)}
+            onMouseLeave={() => setHoveredOverviewId((prev) => (prev === entry.id ? null : prev))}
             className={`${revealCardStyles.posterHoverTrigger} ${
               isOverviewOpen ? revealCardStyles.posterHoverTriggerActive : ""
             } relative shrink-0 group/poster w-24 aspect-[2/3] rounded-xl overflow-hidden shadow-md bg-[#0B0B0F] border border-white/10`}
@@ -362,9 +362,7 @@ export default function WatchedShelf({
                   e.stopPropagation();
                   moveToShelf(entry.id, "toWatch");
                 }}
-                onMouseEnter={() => setHoveredOverviewId(null)}
-                onMouseLeave={() => setHoveredOverviewId(entry.id)}
-                className="relative z-50 flex items-center gap-1 text-[11px] font-medium text-[#A1A1AA] hover:text-[#F5F5F5] bg-white/5 hover:bg-white/10 px-2 py-0.5 rounded-md border border-[#292932] transition-all cursor-pointer"
+                className="flex items-center gap-1 text-[11px] font-medium text-[#A1A1AA] hover:text-[#F5F5F5] bg-white/5 hover:bg-white/10 px-2 py-0.5 rounded-md border border-[#292932] transition-all cursor-pointer"
                 title="Move back to backlog"
               >
                 <RotateCcw className="w-2.5 h-2.5" />
@@ -373,12 +371,7 @@ export default function WatchedShelf({
             </div>
 
             {/* Where to Watch */}
-            <div
-              className="mt-2.5 relative z-50"
-              onClick={(e) => e.stopPropagation()}
-              onMouseEnter={() => setHoveredOverviewId(null)}
-              onMouseLeave={() => setHoveredOverviewId(entry.id)}
-            >
+            <div className="mt-2.5" onClick={(e) => e.stopPropagation()}>
               <WhereToWatch
                 tmdbId={entry.tmdb.tmdbId}
                 title={entry.tmdb.title}
@@ -405,10 +398,8 @@ export default function WatchedShelf({
 
           {/* Quick Actions */}
           <div
-            className="flex flex-col gap-1 shrink-0 relative z-50"
+            className="flex flex-col gap-1 shrink-0"
             onClick={(e) => e.stopPropagation()}
-            onMouseEnter={() => setHoveredOverviewId(null)}
-            onMouseLeave={() => setHoveredOverviewId(entry.id)}
           >
             <button
               onClick={() => startEditing(entry)}
