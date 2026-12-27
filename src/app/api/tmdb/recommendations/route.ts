@@ -47,66 +47,32 @@ interface TMDBRecRaw {
   overview?: string;
 }
 
-interface TVmazeSearchItem {
-  show: {
-    id: number;
-    name?: string;
-    image?: { original?: string; medium?: string };
-    premiered?: string;
-    averageRuntime?: number;
-    runtime?: number;
-    genres?: string[];
-    network?: { name?: string };
-    webChannel?: { name?: string };
-    summary?: string;
-  };
-}
-
-interface IMDbSuggestionItem {
-  id: string;
-  l?: string;
-  qid?: string;
-  y?: number;
-  s?: string;
-  i?: { imageUrl?: string };
-}
-
 function getApiKey(): string {
   return process.env.TMDB_API_KEY || process.env.NEXT_PUBLIC_TMDB_API_KEY || "";
 }
 
-function cleanHtml(raw: string = ""): string {
-  return raw.replace(/<[^>]*>/g, "").trim();
-}
-
-function toSafeFallbackId(raw: string | number, offset = 90000000): number {
-  const num = typeof raw === "number" ? raw : parseInt(String(raw).replace(/\D/g, ""), 10) || 1;
-  return offset + (Math.abs(num) % 900000000);
-}
-
 /**
- * GET /api/tmdb/recommendations?tmdbId=<id>&type=movie|tv&genres=<csv>&seedTitle=<title>
+ * GET /api/tmdb/recommendations?tmdbId=<id>&type=movie|tv&page=<n>
  *
- * Returns recommended movies/shows with automatic fallback when TMDB is unreachable:
- * 1. TMDB /{type}/{id}/recommendations (4s timeout)
- * 2. TVmaze / IMDb suggestions seeded by genre or seed title
+ * Fetches live TMDB recommendations when TMDB is reachable.
+ * Returns empty results cleanly when TMDB is blocked so the client
+ * uses genre-scored curated recommendations without irrelevant title-search noise.
  */
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const tmdbIdParam = searchParams.get("tmdbId");
   const mediaType = searchParams.get("type") === "tv" ? "tv" : "movie";
-  const genresParam = (searchParams.get("genres") || "").trim();
-  const seedTitle = (searchParams.get("seedTitle") || "").trim();
+  const pageParam = parseInt(searchParams.get("page") || "1", 10);
+  const page = !isNaN(pageParam) && pageParam > 0 ? Math.min(pageParam, 3) : 1;
 
   const tmdbId = tmdbIdParam ? parseInt(tmdbIdParam, 10) : NaN;
   const apiKey = getApiKey();
 
-  // 1. Try TMDB recommendations endpoint if we have a real TMDB ID and API key
   if (!isNaN(tmdbId) && tmdbId < 90000000 && apiKey) {
     try {
-      const endpoint = `${TMDB_BASE_URL}/${mediaType}/${tmdbId}/recommendations?api_key=${apiKey}&language=en-US&page=1`;
+      const endpoint = `${TMDB_BASE_URL}/${mediaType}/${tmdbId}/recommendations?api_key=${apiKey}&language=en-US&page=${page}`;
       const res = await fetch(endpoint, {
-        signal: AbortSignal.timeout(4000),
+        signal: AbortSignal.timeout(2500),
         next: { revalidate: 3600 },
       });
 
@@ -131,88 +97,10 @@ export async function GET(request: NextRequest) {
           return NextResponse.json({ results, source: "tmdb" });
         }
       }
-    } catch (err) {
-      console.warn("TMDB recommendations failed, using fallback:", err);
+    } catch {
+      // TMDB unreachable; client falls back to genre-scored curated catalog
     }
   }
 
-  // 2. Fallback: query TVmaze & IMDb by primary genre or seed word
-  const primaryGenre = genresParam.split(",")[0]?.trim() || "";
-  const fallbackQuery = primaryGenre || seedTitle.split(" ")[0] || "thriller";
-
-  const [tvmazePicks, imdbPicks] = await Promise.all([
-    fetchTvmazeGenrePicks(fallbackQuery),
-    fetchImdbPicks(fallbackQuery),
-  ]);
-
-  const combined: TMDBMovieData[] = [];
-  const seen = new Set<string>();
-
-  for (const item of [...imdbPicks, ...tvmazePicks]) {
-    const key = `${item.title.toLowerCase()}|${item.mediaType}`;
-    if (!seen.has(key)) {
-      seen.add(key);
-      combined.push(item);
-    }
-  }
-
-  return NextResponse.json({
-    results: combined.slice(0, 12),
-    source: combined.length > 0 ? "fallback" : "none",
-  });
-}
-
-async function fetchTvmazeGenrePicks(query: string): Promise<TMDBMovieData[]> {
-  try {
-    const res = await fetch(
-      `https://api.tvmaze.com/search/shows?q=${encodeURIComponent(query)}`,
-      { signal: AbortSignal.timeout(4000) }
-    );
-    if (!res.ok) return [];
-    const items = (await res.json()) as TVmazeSearchItem[];
-    return items.slice(0, 6).map(({ show }) => ({
-      tmdbId: toSafeFallbackId(show.id, 800000000),
-      title: show.name || "Unknown Title",
-      posterUrl: show.image?.original || show.image?.medium || null,
-      backdropUrl: null,
-      releaseYear: show.premiered ? show.premiered.slice(0, 4) : "N/A",
-      runtime: show.averageRuntime || show.runtime || 45,
-      genres: Array.isArray(show.genres) ? show.genres : [],
-      director: show.network?.name || show.webChannel?.name || "",
-      overview: cleanHtml(show.summary) || "No overview available.",
-      mediaType: "tv" as const,
-    }));
-  } catch {
-    return [];
-  }
-}
-
-async function fetchImdbPicks(query: string): Promise<TMDBMovieData[]> {
-  try {
-    const res = await fetch(
-      `https://v3.sg.media-imdb.com/suggestion/x/${encodeURIComponent(query)}.json`,
-      { signal: AbortSignal.timeout(4000) }
-    );
-    if (!res.ok) return [];
-    const data = await res.json();
-    return ((data.d || []) as IMDbSuggestionItem[])
-      .filter((item) => item.qid === "movie" || item.qid === "tvSeries")
-      .slice(0, 6)
-      .map((item) => ({
-        tmdbId: toSafeFallbackId(item.id, 90000000),
-        title: item.l || "Unknown Title",
-        posterUrl: item.i?.imageUrl
-          ? String(item.i.imageUrl).replace(/\._V1_\..*$/, "._V1_UX500_.jpg")
-          : null,
-        backdropUrl: null,
-        releaseYear: item.y ? String(item.y) : "N/A",
-        runtime: 0,
-        genres: [],
-        director: item.s || "",
-        overview: item.s ? `Featuring ${item.s}.` : "No overview available.",
-        mediaType: (item.qid === "movie" ? "movie" : "tv") as "movie" | "tv",
-      }));
-  } catch {
-    return [];
-  }
+  return NextResponse.json({ results: [], source: "none" });
 }

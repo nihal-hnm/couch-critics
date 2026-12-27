@@ -28,6 +28,7 @@ export function RecommendationPanel() {
   const { entries, addEntry, moveToShelf } = useJournal();
   const [filter, setFilter] = useState<FilterMode>("all");
   const [seedIndex, setSeedIndex] = useState(0);
+  const [refreshCount, setRefreshCount] = useState(0);
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [discoverItems, setDiscoverItems] = useState<RecommendationItem[]>([]);
   const [isLoadingDiscover, setIsLoadingDiscover] = useState(false);
@@ -40,8 +41,8 @@ export function RecommendationPanel() {
     [entries, profile]
   );
   const showcaseFallback = useMemo(
-    () => getShowcaseFallbackRecommendations(entries, profile),
-    [entries, profile]
+    () => getShowcaseFallbackRecommendations(entries, profile, refreshCount),
+    [entries, profile, refreshCount]
   );
 
   const existingIds = useMemo(
@@ -192,6 +193,7 @@ export function RecommendationPanel() {
   }
 
   async function handleRefresh() {
+    setRefreshCount((prev) => prev + 1);
     if (profile.seedEntries.length > 1) {
       setSeedIndex((prev) => (prev + 1) % profile.seedEntries.length);
       return;
