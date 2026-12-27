@@ -27,17 +27,15 @@ import type { TMDBMovieData, TMDBSeasonData, EpisodeItem } from "./types";
 const TMDB_BASE_URL = "https://api.themoviedb.org/3";
 const TMDB_IMAGE_BASE = "https://image.tmdb.org/t/p/w500";
 const TMDB_BACKDROP_BASE = "https://image.tmdb.org/t/p/original";
-const FALLBACK_KEY = "87134b2fccb320822ab5b1ab6f194987";
 
 /**
  * Read the API key from environment variables.
- * Falls back to embedded public key so user searches never break.
  */
 function getApiKey(): string {
   return (
     process.env.NEXT_PUBLIC_TMDB_API_KEY ||
     process.env.TMDB_API_KEY ||
-    FALLBACK_KEY
+    ""
   );
 }
 
@@ -194,7 +192,9 @@ async function tmdbFetch<T>(endpoint: string, params: Record<string, string> = {
   });
 
   try {
-    const response = await fetch(url.toString());
+    const response = await fetch(url.toString(), {
+      signal: AbortSignal.timeout(4000),
+    });
 
     if (!response.ok) {
       throw new TMDBError(
@@ -259,6 +259,15 @@ export async function searchMovies(query: string): Promise<TMDBMovieData[]> {
     return [];
   }
 
+  if (typeof window !== "undefined") {
+    const res = await fetch(`/api/tmdb/search?q=${encodeURIComponent(query.trim())}`);
+    if (!res.ok) {
+      throw new TMDBError("Search request failed.", "API_ERROR");
+    }
+    const data = await res.json();
+    return (data.results || []) as TMDBMovieData[];
+  }
+
   const data = await tmdbFetch<TMDBSearchResponse>("/search/multi", {
     query: query.trim(),
     include_adult: "false",
@@ -298,7 +307,8 @@ const seasonEpisodesCache = new Map<string, EpisodeItem[]>();
  */
 export async function getMovieDetails(
   tmdbId: number,
-  mediaType: "movie" | "tv"
+  mediaType: "movie" | "tv",
+  fallbackData?: TMDBMovieData
 ): Promise<TMDBMovieData> {
   const cacheKey = `couch-critics-tmdb-detail-${mediaType}-${tmdbId}`;
 
@@ -317,6 +327,60 @@ export async function getMovieDetails(
         return parsed;
       }
     } catch {}
+
+    // 3. Server-side /api/tmdb/details proxy (uses TMDB with TVmaze fallback)
+    try {
+      const params = new URLSearchParams({
+        id: String(tmdbId),
+        type: mediaType,
+        ...(fallbackData?.title ? { title: fallbackData.title } : {}),
+      });
+      const res = await fetch(`/api/tmdb/details?${params.toString()}`);
+      if (res.ok) {
+        const payload = await res.json();
+        if (payload.details) {
+          const details: TMDBMovieData = {
+            ...payload.details,
+            posterUrl: payload.details.posterUrl || fallbackData?.posterUrl || null,
+          };
+          movieDetailsCache.set(cacheKey, details);
+          try {
+            localStorage.setItem(cacheKey, JSON.stringify(details));
+          } catch {}
+          return details;
+        }
+      }
+    } catch {}
+
+    // 4. Fall back to pre-baked TV catalog or search result snapshot
+    if (mediaType === "tv") {
+      const catalogItem = getCachedTVSeasons(tmdbId);
+      if (catalogItem) {
+        const fallbackPoster =
+          fallbackData?.posterUrl ||
+          catalogItem.seasons?.find((s) => s.posterUrl)?.posterUrl ||
+          null;
+        return {
+          tmdbId,
+          title: fallbackData?.title || "TV Series",
+          posterUrl: fallbackPoster,
+          backdropUrl: catalogItem.backdropUrl,
+          releaseYear: fallbackData?.releaseYear || "",
+          runtime: catalogItem.runtime,
+          genres: fallbackData?.genres || [],
+          director: fallbackData?.director || "",
+          overview: fallbackData?.overview || "",
+          mediaType: "tv",
+          totalEpisodes: catalogItem.totalEpisodes,
+          totalSeasons: catalogItem.totalSeasons,
+          seasons: catalogItem.seasons,
+        };
+      }
+    }
+
+    if (fallbackData) {
+      return fallbackData;
+    }
   }
 
   const endpoint = mediaType === "movie"

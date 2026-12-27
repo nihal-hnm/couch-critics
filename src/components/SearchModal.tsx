@@ -125,10 +125,11 @@ export default function SearchModal({
     setAddingId(movie.tmdbId);
 
     try {
-      // Fetch full details (includes runtime & director)
+      // Fetch full details (includes runtime & director, with search result fallback)
       const fullDetails = await getMovieDetails(
         movie.tmdbId,
-        movie.mediaType
+        movie.mediaType,
+        movie
       );
 
       addEntry({

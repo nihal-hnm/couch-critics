@@ -6,13 +6,11 @@ import {
 } from "@/lib/streaming-registry";
 import type { StreamingPlatform, TitleWatchInfo } from "@/lib/streaming-types";
 
-const FALLBACK_KEY = "87134b2fccb320822ab5b1ab6f194987";
-
 function getApiKey(): string {
   return (
     process.env.TMDB_API_KEY ||
     process.env.NEXT_PUBLIC_TMDB_API_KEY ||
-    FALLBACK_KEY
+    ""
   );
 }
 
@@ -49,9 +47,13 @@ export async function GET(request: NextRequest) {
 
   try {
     const apiKey = getApiKey();
+    if (!apiKey) {
+      throw new Error("TMDB_API_KEY is not configured");
+    }
     const endpoint = `https://api.themoviedb.org/3/${mediaType}/${tmdbId}/watch/providers?api_key=${apiKey}`;
 
     const res = await fetch(endpoint, {
+      signal: AbortSignal.timeout(4000),
       next: { revalidate: 86400 }, // Cache 24 hours
     });
 

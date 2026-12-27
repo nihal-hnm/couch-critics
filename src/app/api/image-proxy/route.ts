@@ -12,7 +12,12 @@ import { NextRequest, NextResponse } from "next/server";
  * 3. Edge & Browser Caching: Caches image responses for 7 days to minimize bandwidth and latency.
  */
 
-const ALLOWED_HOSTS = new Set(["image.tmdb.org", "api.themoviedb.org"]);
+const ALLOWED_HOSTS = new Set([
+  "image.tmdb.org",
+  "api.themoviedb.org",
+  "m.media-amazon.com",
+  "static.tvmaze.com",
+]);
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);

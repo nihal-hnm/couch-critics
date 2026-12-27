@@ -1,13 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { EpisodeItem } from "@/lib/types";
 
-const FALLBACK_KEY = "87134b2fccb320822ab5b1ab6f194987";
-
 function getApiKey(): string {
   return (
     process.env.TMDB_API_KEY ||
     process.env.NEXT_PUBLIC_TMDB_API_KEY ||
-    FALLBACK_KEY
+    ""
   );
 }
 
@@ -31,10 +29,10 @@ export async function GET(request: NextRequest) {
   const tmdbId = tmdbIdParam ? parseInt(tmdbIdParam, 10) : undefined;
   const seasonNumber = parseInt(seasonParam, 10) || 1;
 
-  // 1. Try TMDB API first if tmdbId is available
-  if (tmdbId && !isNaN(tmdbId)) {
+  // 1. Try TMDB API first if tmdbId and API key are available
+  const apiKey = getApiKey();
+  if (tmdbId && !isNaN(tmdbId) && apiKey) {
     try {
-      const apiKey = getApiKey();
       const endpoint = `https://api.themoviedb.org/3/tv/${tmdbId}/season/${seasonNumber}?api_key=${apiKey}&language=en-US`;
 
       const controller = new AbortController();
