@@ -16,34 +16,25 @@ import { getMovieDetails } from "@/lib/tmdb";
 import type { TMDBMovieData, Shelf } from "@/lib/types";
 import {
   buildTasteProfile,
-  getBacklogRecommendations,
-  getShowcaseFallbackRecommendations,
+  getTopRecommendations,
   type RecommendationItem,
 } from "@/lib/recommendations";
 import { MovieImage } from "./common/MovieImage";
 
-type FilterMode = "all" | "backlog" | "movie" | "tv";
+type FilterMode = "all" | "movie" | "tv";
 
 export function RecommendationPanel() {
-  const { entries, addEntry, moveToShelf } = useJournal();
+  const { entries, addEntry } = useJournal();
   const [filter, setFilter] = useState<FilterMode>("all");
   const [seedIndex, setSeedIndex] = useState(0);
   const [refreshCount, setRefreshCount] = useState(0);
   const [isCollapsed, setIsCollapsed] = useState(false);
-  const [discoverItems, setDiscoverItems] = useState<RecommendationItem[]>([]);
+  const [tmdbItems, setTmdbItems] = useState<RecommendationItem[]>([]);
   const [isLoadingDiscover, setIsLoadingDiscover] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [addedFeedback, setAddedFeedback] = useState<Record<string, Shelf>>({});
 
   const profile = useMemo(() => buildTasteProfile(entries), [entries]);
-  const backlogPicks = useMemo(
-    () => getBacklogRecommendations(entries, profile),
-    [entries, profile]
-  );
-  const showcaseFallback = useMemo(
-    () => getShowcaseFallbackRecommendations(entries, profile, refreshCount),
-    [entries, profile, refreshCount]
-  );
 
   const existingIds = useMemo(
     () => new Set(entries.map((e) => e.tmdb.tmdbId)),
@@ -59,19 +50,16 @@ export function RecommendationPanel() {
       ? profile.seedEntries[seedIndex % profile.seedEntries.length]
       : null;
 
-  const fetchDiscoverPicks = useCallback(async () => {
-    const params = new URLSearchParams();
-    if (activeSeed) {
-      params.set("tmdbId", String(activeSeed.tmdb.tmdbId));
-      params.set("type", activeSeed.tmdb.mediaType);
-      params.set("seedTitle", activeSeed.tmdb.title);
-    }
-    if (profile.topGenres.length > 0) {
-      params.set("genres", profile.topGenres.join(","));
-    }
+  const fetchTmdbPicks = useCallback(async () => {
+    if (!activeSeed) return [];
+    const params = new URLSearchParams({
+      tmdbId: String(activeSeed.tmdb.tmdbId),
+      type: activeSeed.tmdb.mediaType,
+      page: String((refreshCount % 3) + 1),
+    });
 
     const res = await fetch(`/api/tmdb/recommendations?${params.toString()}`);
-    if (!res.ok) throw new Error("Recommendations fetch failed");
+    if (!res.ok) return [];
     const data = await res.json();
     const raw: TMDBMovieData[] = data.results || [];
 
@@ -83,74 +71,58 @@ export function RecommendationPanel() {
       )
       .map(
         (tmdb): RecommendationItem => ({
-          id: `api-${tmdb.tmdbId}`,
+          id: `tmdb-${tmdb.tmdbId}`,
           tmdb,
-          reason: activeSeed
-            ? `Because you watched ${activeSeed.tmdb.title}`
-            : profile.topGenres[0]
-            ? `Matches your ${profile.topGenres[0]} taste`
-            : "Suggested for your next watch",
-          source: data.source === "tmdb" ? "tmdb" : "discover",
-          highAffinity: Boolean(activeSeed || profile.topGenres.length > 0),
+          reason: `Because you watched ${activeSeed.tmdb.title}`,
+          source: "tmdb",
+          highAffinity: true,
         })
       );
-  }, [activeSeed, profile.topGenres, existingIds, existingTitles]);
+  }, [activeSeed, refreshCount, existingIds, existingTitles]);
 
   useEffect(() => {
     let cancelled = false;
-    fetchDiscoverPicks()
+    fetchTmdbPicks()
       .then((items) => {
-        if (!cancelled) setDiscoverItems(items);
+        if (!cancelled) setTmdbItems(items);
       })
       .catch(() => {
-        if (!cancelled) setDiscoverItems([]);
+        if (!cancelled) setTmdbItems([]);
       });
     return () => {
       cancelled = true;
     };
-  }, [fetchDiscoverPicks]);
+  }, [fetchTmdbPicks]);
+
+  const curatedPicks = useMemo(
+    () => getTopRecommendations(entries, profile, filter, refreshCount),
+    [entries, profile, filter, refreshCount]
+  );
 
   const combinedPicks = useMemo(() => {
-    const discoverPool =
-      discoverItems.length > 0 ? discoverItems : showcaseFallback;
+    const filteredTmdb =
+      filter === "all"
+        ? tmdbItems
+        : tmdbItems.filter((item) => item.tmdb.mediaType === filter);
 
-    let pool: RecommendationItem[];
-    if (filter === "backlog") {
-      pool = backlogPicks;
-    } else if (filter === "movie") {
-      pool = [...backlogPicks, ...discoverPool].filter(
-        (item) => item.tmdb.mediaType === "movie"
-      );
-    } else if (filter === "tv") {
-      pool = [...backlogPicks, ...discoverPool].filter(
-        (item) => item.tmdb.mediaType === "tv"
-      );
-    } else {
-      // Interleave backlog and new discoveries so both are represented
-      pool = [...backlogPicks.slice(0, 4), ...discoverPool];
-    }
-
-    // Deduplicate by title
+    const pool = [...filteredTmdb, ...curatedPicks];
     const seen = new Set<string>();
+
     return pool
       .filter((item) => {
         const key = item.tmdb.title.trim().toLowerCase();
-        if (seen.has(key)) return false;
+        if (seen.has(key) || existingTitles.has(key) || existingIds.has(item.tmdb.tmdbId)) {
+          return false;
+        }
         seen.add(key);
         return true;
       })
       .slice(0, 8);
-  }, [filter, backlogPicks, discoverItems, showcaseFallback]);
+  }, [filter, tmdbItems, curatedPicks, existingTitles, existingIds]);
 
   async function handleAction(item: RecommendationItem, targetShelf: Shelf) {
     setBusyId(item.id);
     try {
-      if (item.existingEntryId) {
-        moveToShelf(item.existingEntryId, targetShelf);
-        setAddedFeedback((prev) => ({ ...prev, [item.id]: targetShelf }));
-        return;
-      }
-
       const fullDetails = await getMovieDetails(
         item.tmdb.tmdbId,
         item.tmdb.mediaType,
@@ -196,25 +168,32 @@ export function RecommendationPanel() {
     setRefreshCount((prev) => prev + 1);
     if (profile.seedEntries.length > 1) {
       setSeedIndex((prev) => (prev + 1) % profile.seedEntries.length);
-      return;
     }
     setIsLoadingDiscover(true);
     try {
-      const items = await fetchDiscoverPicks();
-      setDiscoverItems(items);
+      const items = await fetchTmdbPicks();
+      setTmdbItems(items);
     } catch {
-      setDiscoverItems([]);
+      setTmdbItems([]);
     } finally {
       setIsLoadingDiscover(false);
     }
   }
 
   const subtitle =
-    profile.topGenres.length > 0
-      ? `Based on your ${profile.topGenres.slice(0, 2).join(" and ")} ratings`
-      : backlogPicks.length > 0
-      ? "Picked from your To Watch backlog"
-      : "Curated titles to start your next watch";
+    filter === "movie"
+      ? "Top movies matched to your taste"
+      : filter === "tv"
+      ? "Top series matched to your taste"
+      : profile.topGenres.length > 0
+      ? `Top movies and series based on your ${profile.topGenres.slice(0, 2).join(" and ")} ratings`
+      : "Top movies and series to start next";
+
+  const tabs: { id: FilterMode; label: string }[] = [
+    { id: "all", label: "All" },
+    { id: "movie", label: "Top movies" },
+    { id: "tv", label: "Top series" },
+  ];
 
   return (
     <section
@@ -223,32 +202,22 @@ export function RecommendationPanel() {
     >
       {/* Header row */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-base font-medium text-[#F5F5F5]">
-                What to watch next
-              </h2>
-              <span className="text-xs text-[#A1A1AA] tabular-nums">
-                {combinedPicks.length}
-              </span>
-            </div>
-            <p className="text-xs text-[#A1A1AA] mt-0.5">{subtitle}</p>
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <h2 className="text-base font-medium text-[#F5F5F5]">
+              What to watch next
+            </h2>
+            <span className="text-xs text-[#A1A1AA] tabular-nums">
+              {combinedPicks.length}
+            </span>
           </div>
+          <p className="text-xs text-[#A1A1AA] mt-0.5">{subtitle}</p>
         </div>
 
         <div className="flex items-center gap-2">
-          {/* Filter pills */}
           {!isCollapsed && (
             <div className="hidden sm:flex items-center gap-1 bg-[#0B0B0F] border border-[#292932] rounded-lg p-1">
-              {(
-                [
-                  { id: "all", label: "All" },
-                  { id: "backlog", label: `Backlog (${backlogPicks.length})` },
-                  { id: "movie", label: "Movies" },
-                  { id: "tv", label: "TV series" },
-                ] as const
-              ).map((tab) => {
+              {tabs.map((tab) => {
                 const active = filter === tab.id;
                 return (
                   <button
@@ -303,14 +272,7 @@ export function RecommendationPanel() {
       {/* Mobile filter strip */}
       {!isCollapsed && (
         <div className="flex sm:hidden items-center gap-1.5 mt-3 overflow-x-auto pb-1">
-          {(
-            [
-              { id: "all", label: "All" },
-              { id: "backlog", label: `Backlog (${backlogPicks.length})` },
-              { id: "movie", label: "Movies" },
-              { id: "tv", label: "TV series" },
-            ] as const
-          ).map((tab) => {
+          {tabs.map((tab) => {
             const active = filter === tab.id;
             return (
               <button
@@ -336,9 +298,7 @@ export function RecommendationPanel() {
           {combinedPicks.length === 0 ? (
             <div className="py-8 text-center border border-dashed border-[#292932] rounded-xl">
               <p className="text-sm text-[#A1A1AA]">
-                {filter === "backlog"
-                  ? "Your To Watch backlog is empty"
-                  : "No matching recommendations right now"}
+                No new recommendations right now
               </p>
             </div>
           ) : (
@@ -387,7 +347,7 @@ export function RecommendationPanel() {
                           ) : (
                             <Film className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} />
                           )}
-                          <span>{isTv ? "TV" : "Film"}</span>
+                          <span>{isTv ? "Series" : "Movie"}</span>
                           {item.tmdb.releaseYear && item.tmdb.releaseYear !== "N/A" && (
                             <>
                               <span>·</span>
@@ -420,18 +380,16 @@ export function RecommendationPanel() {
                               <span>Watch</span>
                             </button>
 
-                            {item.source !== "backlog" && (
-                              <button
-                                type="button"
-                                disabled={isBusy}
-                                onClick={() => handleAction(item, "toWatch")}
-                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#15151C] hover:bg-[#20202B] border border-[#292932] text-[#A1A1AA] hover:text-[#F5F5F5] text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
-                                title="Add to To Watch"
-                              >
-                                <BookmarkPlus className="w-3.5 h-3.5" strokeWidth={1.5} />
-                                <span>Queue</span>
-                              </button>
-                            )}
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => handleAction(item, "toWatch")}
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#15151C] hover:bg-[#20202B] border border-[#292932] text-[#A1A1AA] hover:text-[#F5F5F5] text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
+                              title="Add to To Watch"
+                            >
+                              <BookmarkPlus className="w-3.5 h-3.5" strokeWidth={1.5} />
+                              <span>Queue</span>
+                            </button>
                           </>
                         )}
                       </div>

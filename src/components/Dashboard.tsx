@@ -1439,7 +1439,6 @@ export default function Dashboard() {
       {activeNav === "toWatch" && (
         <main className="max-w-[1720px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-6 space-y-6">
           <ToWatchShelf entries={toWatch} />
-          <RecommendationPanel />
         </main>
       )}
 

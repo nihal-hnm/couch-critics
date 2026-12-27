@@ -5,11 +5,9 @@ export interface RecommendationItem {
   id: string;
   tmdb: TMDBMovieData;
   reason: string;
-  source: "backlog" | "tmdb" | "discover";
+  source: "tmdb" | "discover";
   /** True when the item matches the user's top genres or favorite directors */
   highAffinity: boolean;
-  /** Existing journal entry ID if this pick is from the user's To Watch backlog */
-  existingEntryId?: string;
 }
 
 export interface TasteProfile {
@@ -94,7 +92,7 @@ function expandGenreTokens(genre: string): string[] {
 }
 
 /**
- * Analyze the user's watched (and high-rated) entries to build a taste profile.
+ * Analyze the user's watched and currently watching entries to build a taste profile.
  */
 export function buildTasteProfile(entries: MovieEntry[]): TasteProfile {
   const genreWeights = new Map<string, number>();
@@ -135,64 +133,20 @@ export function buildTasteProfile(entries: MovieEntry[]): TasteProfile {
   return { topGenres, topDirectors, seedEntries };
 }
 
-/**
- * Score and rank titles from the user's "To Watch" backlog.
- */
-export function getBacklogRecommendations(
-  entries: MovieEntry[],
-  profile: TasteProfile
-): RecommendationItem[] {
-  const toWatch = entries.filter((e) => e.shelf === "toWatch");
-  if (toWatch.length === 0) return [];
-
-  const topGenreTokens = new Set(profile.topGenres.flatMap(expandGenreTokens));
-  const topDirectorSet = new Set(profile.topDirectors);
-
-  return toWatch
-    .map((entry) => {
-      const matchedGenres = (entry.tmdb.genres || []).filter((g) =>
-        expandGenreTokens(g).some((t) => topGenreTokens.has(t))
-      );
-      const matchedDirector =
-        entry.tmdb.director && topDirectorSet.has(entry.tmdb.director);
-
-      const score = matchedGenres.length * 2 + (matchedDirector ? 3 : 0);
-
-      let reason = "From your To Watch backlog";
-      if (matchedDirector) {
-        reason = `Directed by ${entry.tmdb.director}`;
-      } else if (matchedGenres.length > 0) {
-        reason = `Matches your ${matchedGenres.slice(0, 2).join(" & ")} taste`;
-      }
-
-      return {
-        score,
-        item: {
-          id: `backlog-${entry.id}`,
-          tmdb: entry.tmdb,
-          reason,
-          source: "backlog" as const,
-          highAffinity: score >= 2,
-          existingEntryId: entry.id,
-        },
-      };
-    })
-    .sort((a, b) => b.score - a.score)
-    .map((x) => x.item);
-}
-
 function parseShowcaseTmdbId(id: string): number {
   const num = parseInt(id.replace(/\D/g, ""), 10);
   return !isNaN(num) && num > 0 ? num : 900001;
 }
 
 /**
- * Genre-scored curated picks excluding anything already in the user's journal.
- * Supports `rotationOffset` so Refresh cycles through relevant picks without repeats.
+ * Top movies & series scored by taste affinity, strictly excluding anything
+ * already in the user's journal (watching, toWatch / wanted to watch, or watched).
+ * Paginates by full page (8 items) on each refresh so picks never repeat back-to-back.
  */
-export function getShowcaseFallbackRecommendations(
+export function getTopRecommendations(
   entries: MovieEntry[],
   profile: TasteProfile,
+  mediaFilter: "all" | "movie" | "tv" = "all",
   rotationOffset = 0
 ): RecommendationItem[] {
   const existingTitles = new Set(
@@ -202,12 +156,13 @@ export function getShowcaseFallbackRecommendations(
   const topGenreTokens = new Set(profile.topGenres.flatMap(expandGenreTokens));
 
   const scored = SHOWCASE_MEDIA_ITEMS.filter((item) => {
+    if (mediaFilter !== "all" && item.mediaType !== mediaFilter) return false;
     const tmdbId = parseShowcaseTmdbId(item.id);
     return (
       !existingIds.has(tmdbId) &&
       !existingTitles.has(item.title.trim().toLowerCase())
     );
-  }).map((item) => {
+  }).map((item, idx) => {
     const genres = SHOWCASE_GENRES[item.title] || [];
     const matched = genres.filter((g) => topGenreTokens.has(g.toLowerCase()));
     const score = matched.length * 3;
@@ -217,11 +172,12 @@ export function getShowcaseFallbackRecommendations(
       matched.length > 0
         ? `Matches your ${matched.slice(0, 2).join(" & ")} taste`
         : genres.length > 0
-        ? `${genres.slice(0, 2).join(" · ")} pick`
-        : "Curated cinema pick";
+        ? `Top ${item.mediaType === "tv" ? "series" : "movie"} · ${genres.slice(0, 2).join(" · ")}`
+        : `Top ${item.mediaType === "tv" ? "series" : "movie"}`;
 
     return {
       score,
+      idx,
       item: {
         id: `discover-${tmdbId}`,
         tmdb: {
@@ -243,12 +199,27 @@ export function getShowcaseFallbackRecommendations(
     };
   });
 
-  // Sort by genre affinity descending, then rotate within the top 24 relevant pool
-  scored.sort((a, b) => b.score - a.score);
-  const pool = scored.slice(0, 24);
-  if (pool.length === 0) return [];
+  // Sort by taste score descending, keeping curated order as tie-breaker
+  scored.sort((a, b) => b.score - a.score || a.idx - b.idx);
+  if (scored.length === 0) return [];
 
-  const shift = (rotationOffset * 4) % pool.length;
-  const rotated = [...pool.slice(shift), ...pool.slice(0, shift)];
-  return rotated.slice(0, 12).map((x) => x.item);
+  // Advance by a full page of 8 on each refresh so users don't see the same titles
+  const pageSize = 8;
+  const shift = (rotationOffset * pageSize) % scored.length;
+  const rotated = [...scored.slice(shift), ...scored.slice(0, shift)];
+
+  // When showing "all", ensure a balanced mix of top movies and top series
+  if (mediaFilter === "all") {
+    const movies = rotated.filter((x) => x.item.tmdb.mediaType === "movie");
+    const series = rotated.filter((x) => x.item.tmdb.mediaType === "tv");
+    const mixed: RecommendationItem[] = [];
+    const maxLen = Math.max(movies.length, series.length);
+    for (let i = 0; i < maxLen && mixed.length < pageSize; i++) {
+      if (movies[i]) mixed.push(movies[i].item);
+      if (mixed.length < pageSize && series[i]) mixed.push(series[i].item);
+    }
+    return mixed;
+  }
+
+  return rotated.slice(0, pageSize).map((x) => x.item);
 }
