@@ -15,8 +15,14 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "./database.types";
 
-function getEnv(key: string, fallbackKey?: string): string {
-  const value = process.env[key] || (fallbackKey ? process.env[fallbackKey] : undefined);
+const PUBLIC_SUPABASE_URL = "https://nicthqhmdlgbwfhppgou.supabase.co";
+const PUBLIC_SUPABASE_ANON_KEY = "sb_publishable_zhVcta_xJB8nQim7zZJblw_iH_Yjz7N";
+
+function getEnv(key: string, fallbackKey?: string, defaultValue?: string): string {
+  const value =
+    process.env[key] ||
+    (fallbackKey ? process.env[fallbackKey] : undefined) ||
+    defaultValue;
   if (!value) {
     throw new Error(`Missing required environment variable: ${key}`);
   }
@@ -28,8 +34,8 @@ function getEnv(key: string, fallbackKey?: string): string {
  */
 export function createScopedClient(accessToken: string): SupabaseClient<Database> {
   return createClient<Database>(
-    getEnv("SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_URL"),
-    getEnv("SUPABASE_ANON_KEY", "NEXT_PUBLIC_SUPABASE_ANON_KEY"),
+    getEnv("SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_URL", PUBLIC_SUPABASE_URL),
+    getEnv("SUPABASE_ANON_KEY", "NEXT_PUBLIC_SUPABASE_ANON_KEY", PUBLIC_SUPABASE_ANON_KEY),
     {
       global: {
         headers: {
@@ -50,7 +56,7 @@ export function createScopedClient(accessToken: string): SupabaseClient<Database
  */
 export function getAdminClient(): SupabaseClient<Database> {
   return createClient<Database>(
-    getEnv("SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_URL"),
+    getEnv("SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_URL", PUBLIC_SUPABASE_URL),
     getEnv("SUPABASE_SERVICE_ROLE_KEY"),
     {
       auth: {
